@@ -45,7 +45,7 @@ case "$IM7" in ''|*[!0-9]*) IM7=2726400 ;; esac
 
 CAP_FULL=600000000; CAP_MID=550000000; CAP_LOW=470000000
 HOT_LOW=96000; HOT_MID=93000; COOL_MID=76000; COOL_FULL=80000
-FUSE_ON=97000; FUSE_OFF=88000; FUSE_CNT_NEED=3
+FUSE_ON=97000; TPL_LIMIT=90000; FUSE_OFF=88000; FUSE_CNT_NEED=3
 TS_FULL=82000; TS_MID=90000; TS_HI=92000
 
 # —— Uperf 式触控感知：小核托底 + 触摸提频 ——
@@ -55,6 +55,9 @@ MIN0=1017600
 LAST_LLCC=""
 LAST_BUSMIN=""
 LAST_MIN="init"
+LAST_P3=""
+LAST_P7=""
+TPL_LIMIT=90000
 LAST_SMOOTH=""
 LAST_SMOOTH4=""
 
@@ -170,7 +173,7 @@ set_cpu() {
 tpl_guard() {
     [ -f "$GPU_TPL" ] || return 0
     tpl=$(cat "$GPU_TPL" 2>/dev/null)
-    if [ -n "$tpl" ] && [ "$tpl" != "0" ] && [ "$1" -lt 90000 ]; then
+    if [ -n "$tpl" ] && [ "$tpl" != "0" ] && [ "$1" -lt "$TPL_LIMIT" ]; then
         echo 0 > "$GPU_TPL" 2>/dev/null
         LAST_GPU=""   # 钳制释放会重置 devfreq 上限，强制下一轮按档位重写
         log "thermal_pwrlevel $tpl → 0（钳制解除）"
@@ -396,6 +399,17 @@ while true; do
         LAST_MIN=$want_min
         [ "$want_min" != "307200" ] && log "小核托底 → $(($want_min / 1000))MHz（$PROF）"
     fi
+    # 极速档独有：中核>=1536、大核>=1478 钉底防锯齿；其他档恢复默认
+    case "$PROF" in
+        speed) want_p3=1420800; want_p7=1478400; TPL_LIMIT=95000 ;;
+        *) want_p3=729600; want_p7=729600; TPL_LIMIT=90000 ;;
+    esac
+    if [ "$want_p3" != "$LAST_P3" ]; then
+        echo "$want_p3" > /sys/devices/system/cpu/cpufreq/policy3/scaling_min_freq 2>/dev/null && LAST_P3=$want_p3
+    fi
+    if [ "$want_p7" != "$LAST_P7" ]; then
+        echo "$want_p7" > /sys/devices/system/cpu/cpufreq/policy7/scaling_min_freq 2>/dev/null && LAST_P7=$want_p7
+    fi
 
     # —— 性能/极速：LLCC/L3/DDR 总线解锁 ——
     if [ "$PROF" = "performance" ] || [ "$PROF" = "speed" ] || [ "$PROF" = "game" ]; then
@@ -435,7 +449,7 @@ while true; do
     fi
 
     # —— 极速档 GPU 下限托底：550 起步防 devfreq 保守降频；其他档恢复默认 ——
-    case "$PROF" in speed) gm=550000000;; performance) gm=470000000;; *) gm=305280000;; esac
+    case "$PROF" in speed) gm=650000000;; performance) gm=470000000;; *) gm=305280000;; esac
     cur_gm=$(cat "$GPU_MINF" 2>/dev/null)
     if [ "$cur_gm" != "$gm" ]; then
         chmod 644 "$GPU_MINF" 2>/dev/null
