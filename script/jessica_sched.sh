@@ -55,6 +55,8 @@ MIN0=1017600
 LAST_LLCC=""
 LAST_BUSMIN=""
 LAST_MIN="init"
+T1=""
+T2=""
 LAST_P3=""
 LAST_P7=""
 TPL_LIMIT=90000
@@ -137,22 +139,23 @@ FUSE=0; FUSE_CNT=0
 ACTIVE=""
 
 soc_temp() {
-    T=0
+    raw=0
     for z in /sys/class/thermal/thermal_zone*; do
         ty=$(cat "$z/type" 2>/dev/null)
         case "$ty" in
             cpu-0-0|cpu-1-0|soc-therm|cpu*) v=$(cat "$z/temp" 2>/dev/null)
-                [ -n "$v" ] && [ "$v" -gt "$T" ] 2>/dev/null && T=$v ;;
+                [ -n "$v" ] && [ "$v" -gt "$raw" ] 2>/dev/null && raw=$v ;;
         esac
     done
-    # 野值过滤：10秒内跳变>15°C 视为传感器误报，沿用上次读数
-    now=$(date +%s)
-    if [ -n "$LAST_T" ] && [ -n "$LAST_T_TS" ] && [ $((now - LAST_T_TS)) -lt 10 ] 2>/dev/null; then
-        d=$((T - LAST_T)); [ "$d" -lt 0 ] && d=$((-d))
-        [ "$d" -gt 15000 ] && T=$LAST_T
-    fi
-    LAST_T=$T; LAST_T_TS=$now
-    echo "$T"
+    # 三样本中值滤波：孤立尖峰被中位数吞掉，真实连续升温不受影响
+    if [ -z "$T1" ]; then T1=$raw; T2=$raw; echo "$raw"; return; fi
+    a=$raw; b=$T1; c=$T2
+    med=$a
+    if { [ "$b" -le "$a" ] && [ "$a" -le "$c" ]; } || { [ "$c" -le "$a" ] && [ "$a" -le "$b" ]; }; then med=$a; fi
+    if { [ "$a" -le "$b" ] && [ "$b" -le "$c" ]; } || { [ "$c" -le "$b" ] && [ "$b" -le "$a" ]; }; then med=$b; fi
+    if { [ "$a" -le "$c" ] && [ "$c" -le "$b" ]; } || { [ "$b" -le "$c" ] && [ "$c" -le "$a" ]; }; then med=$c; fi
+    T2=$T1; T1=$med
+    echo "$med"
 }
 
 set_gpu() {
@@ -471,18 +474,6 @@ while true; do
         fi
     fi
 
-    # —— 冻结应用巡检：雹名单被系统解冻则 5 分钟内重新禁用 ——
-    if [ -f /data/adb/jessica/frozen_apps.list ] && [ $((now - ${FROZEN_TS:-0})) -ge 60 ]; then
-        FROZEN_TS=$now
-        enabled_pkgs=$(pm list packages -e 2>/dev/null)
-        while read p; do
-            [ -n "$p" ] || continue
-            case "$enabled_pkgs" in
-                *"package:$p"*)
-                    pm disable-user --user 0 "$p" >/dev/null 2>&1 && log "冻结巡检：$p 被系统解冻，已重新禁用" ;;
-            esac
-        done < /data/adb/jessica/frozen_apps.list
-    fi
 
     tpl_guard "$T"
 done

@@ -4,8 +4,6 @@ MODDIR=${0%/*}
 (
     until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 5; done
     sleep 8
-    # 开机先重冻结雹名单（OTA/系统更新会解冻）
-    [ -f /data/adb/jessica/refreeze.sh ] && sh /data/adb/jessica/refreeze.sh >/dev/null 2>&1
     # 看门狗：前台跑引擎，意外退出（如被 OOM 杀掉）5 秒内自动拉起
     # 引擎自带单实例锁，重复拉起会被锁挡住，不会多开
     while true; do
