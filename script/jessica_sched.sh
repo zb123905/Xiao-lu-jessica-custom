@@ -472,7 +472,7 @@ while true; do
     fi
 
     # —— 冻结应用巡检：雹名单被系统解冻则 5 分钟内重新禁用 ——
-    if [ -f /data/adb/jessica/frozen_apps.list ] && [ $((now - ${FROZEN_TS:-0})) -ge 300 ]; then
+    if [ -f /data/adb/jessica/frozen_apps.list ] && [ $((now - ${FROZEN_TS:-0})) -ge 60 ]; then
         FROZEN_TS=$now
         enabled_pkgs=$(pm list packages -e 2>/dev/null)
         while read p; do
