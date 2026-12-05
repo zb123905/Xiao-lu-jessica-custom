@@ -12,15 +12,7 @@ MODDIR=${0%/*}
     done
 ) &
 
-# 内存拓展自愈：开机检测无 swap 则补挂 zram 16G
-(
-    until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 5; done
-    sleep 20
-    if [ "$(cat /proc/swaps | wc -l)" -le 1 ]; then
-        mkswap /dev/block/zram0 > /dev/null 2>&1
-        swapon /dev/block/zram0 > /dev/null 2>&1
-    fi
-) &
+# 内存拓展由 scene_swap_controller 等外部方案管理，本模块不再插手
 
 # 线程优化（AppOpt 整合版）：按 applist.conf 给应用线程绑核 + core_ctl 修复
 (

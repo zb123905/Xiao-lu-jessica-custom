@@ -3,4 +3,4 @@ name=杰西卡的私人订制
 version=v5.1
 versionCode=50010
 author=Jessica & Eta
-description=自研调度引擎「小鹿当家」v5.1：四档CPU/GPU调度 + 分应用线程亲和（AppOpt整合版，1+4+3布局）+ 息屏联动 + swap自愈。调度配置在 cfg/，线程规则在 applist.conf，日志在 /data/local/tmp/jessica_perf4/sched.log
+description=自研调度引擎「小鹿当家」v5.1：四档CPU/GPU调度 + 分应用线程亲和（AppOpt整合版，1+4+3布局）+ 息屏联动。调度配置在 cfg/，线程规则在 applist.conf，日志在 /data/local/tmp/jessica_perf4/sched.log
