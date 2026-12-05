@@ -17,7 +17,7 @@ if mkdir "$P/sched.lockdir" 2>/dev/null; then
     echo $$ > "$P/sched.lockdir/pid"
 else
     oldpid=$(cat "$P/sched.lockdir/pid" 2>/dev/null)
-    if [ -n "$oldpid" ] && [ -d "/proc/$oldpid" ]; then
+    if [ -n "$oldpid" ] && [ -d "/proc/$oldpid" ] && grep -aq jessica_sched "/proc/$oldpid/cmdline" 2>/dev/null; then
         exit 0
     fi
     rm -rf "$P/sched.lockdir"
@@ -43,7 +43,7 @@ LAST_GMIN=""
 IM7=$(cat /sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_max_freq 2>/dev/null)
 case "$IM7" in ''|*[!0-9]*) IM7=2726400 ;; esac
 
-CAP_FULL=600000000; CAP_MID=550000000; CAP_LOW=470000000
+CAP_FULL=600000000; CAP_MID=550000000; CAP_LOW=470000000; CAP_FLOOR=500000000
 HOT_LOW=96000; HOT_MID=93000; COOL_MID=76000; COOL_FULL=80000
 FUSE_ON=97000; TPL_LIMIT=90000; FUSE_OFF=88000; FUSE_CNT_NEED=3
 TS_FULL=82000; TS_MID=90000; TS_HI=92000
@@ -207,14 +207,14 @@ gpu_adaptive() {
     now=$(date +%s)
     case "$LAST_GPU" in
         "$CAP_FULL")
-            if   [ "$1" -ge "$HOT_LOW" ]; then want=$CAP_LOW
+            if   [ "$1" -ge "$HOT_LOW" ]; then want=$CAP_FLOOR
             elif [ "$1" -ge "$HOT_MID" ]; then want=$CAP_MID
             else want=$CAP_FULL; fi ;;
         "$CAP_MID")
-            if   [ "$1" -ge "$HOT_LOW" ]; then want=$CAP_LOW
+            if   [ "$1" -ge "$HOT_LOW" ]; then want=$CAP_FLOOR
             elif [ "$1" -le "$COOL_FULL" ]; then want=$CAP_FULL
             else want=$CAP_MID; fi ;;
-        "$CAP_LOW")
+        "$CAP_FLOOR")
             if [ "$1" -le "$COOL_MID" ]; then want=$CAP_MID
             else want=$CAP_LOW; fi ;;
         *) want=$CAP_FULL ;;
@@ -298,10 +298,19 @@ EOF
 
 log "调度引擎 v4.0 独立版「小鹿当家」启动（自研四档 / 分应用 / 息屏联动）"
 
+LAST_CUR=""
 while true; do
     [ -f "$P/reactor_stop" ] && { log "收到 reactor_stop，退出"; exit 0; }
-    # 极速档（散热器场景）2 秒快轮询，更快解除 kgsl thermal_pwrlevel 钳制
-    case "$PROF" in speed|powersave) sleep 2 ;; *) sleep 5 ;; esac
+    # 极速/省电 2 秒快轮询；其他档 5 秒，但按 1 秒分片盯档位文件，Scene 一切档立即唤醒
+    case "$PROF" in speed|powersave) LOOP_S=2 ;; *) LOOP_S=5 ;; esac
+    _i=0
+    while [ "$_i" -lt "$LOOP_S" ]; do
+        sleep 1
+        _cm=$(cat "$CUR_FILE" 2>/dev/null | tr -d ' \r\n\t')
+        case "$_cm" in powersave|balance|performance|speed|game|fast) [ "$_cm" != "$LAST_CUR" ] && break ;; esac
+        _i=$((_i + 1))
+    done
+    LAST_CUR="$_cm"
 
     T=$(soc_temp)
 
@@ -360,6 +369,17 @@ while true; do
             G=$(apply_cfg "$PROF")
         fi
         [ -n "$G" ] && set_gpu "$G"
+        # GPU 地板：极速 600 / 性能 500 / 其余 305
+        case "$PROF" in
+            speed) gmin=600000000 ;;
+            performance) gmin=500000000 ;;
+            *) gmin=305000000 ;;
+        esac
+        if [ "$gmin" != "$LAST_GMIN" ]; then
+            chmod 644 "$GPU_MINF" 2>/dev/null
+            echo "$gmin" > "$GPU_MINF" 2>/dev/null
+            LAST_GMIN="$gmin"
+        fi
         if [ "$PROF" = "game" ]; then
             brightness_guard
         elif [ "$PROF" != "powersave" ]; then
