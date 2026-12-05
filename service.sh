@@ -28,7 +28,11 @@ MODDIR=${0%/*}
     sleep 10
     cd "$MODDIR"
     chmod 755 ./AppOpt 2>/dev/null
-    nohup ./AppOpt > /dev/null 2>&1 &
+    # AppOpt 偶发自退（exit 0），看门狗式拉起保持续运行
+    while true; do
+        ./AppOpt -s 2 > /dev/null 2>&1
+        sleep 3
+    done &
     for MAX_CPUS in /sys/devices/system/cpu/cpu*/core_ctl/max_cpus; do
         if [ -e "$MAX_CPUS" ] && [ "$(cat $MAX_CPUS)" != "$(cat ${MAX_CPUS%/*}/min_cpus)" ]; then
             chmod a+w "${MAX_CPUS%/*}/min_cpus"
