@@ -306,9 +306,6 @@ while true; do
     _i=0
     while [ "$_i" -lt "$LOOP_S" ]; do
         sleep 1
-        # 秒级钳制对抗：温控残留写入 1 秒内清零
-        tpl=$(cat "$GPU_TPL" 2>/dev/null)
-        [ -n "$tpl" ] && [ "$tpl" != "0" ] && echo 0 > "$GPU_TPL" 2>/dev/null
         _cm=$(cat "$CUR_FILE" 2>/dev/null | tr -d ' \r\n\t')
         case "$_cm" in powersave|balance|performance|speed|game|fast) [ "$_cm" != "$LAST_CUR" ] && break ;; esac
         _i=$((_i + 1))

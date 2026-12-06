@@ -1,0 +1,6 @@
+id=jessica_thermal
+name=杰西卡温控
+version=v1.0
+versionCode=100
+author=Jessica & Eta
+description=频率写入接口监禁模块（参考 Uperf MIGT 方案）：锁死 TPL/cpu_limits/migt 等一切温控频率写入通道，温控守护进程照常运行但无法限频。调度归 jessica_perf，电池充电保护与内核 95°C 硬件兜底保留。卸载即还原原厂温控。
