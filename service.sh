@@ -18,12 +18,6 @@ MODDIR=${0%/*}
 (
     until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 5; done
     sleep 10
-    # 压制系统温控调度干预：mi_thermald/thermal-hal 停止，CPU/GPU 频率归引擎，仅留硬件级保护
-    while true; do
-        [ "$(getprop init.svc.mi_thermald)" = "running" ] && stop mi_thermald
-        [ "$(getprop init.svc.android.thermal-hal)" = "running" ] && stop android.thermal-hal
-        sleep 30
-    done &
     cd "$MODDIR"
     chmod 755 ./AppOpt 2>/dev/null
     # AppOpt 偶发自退（exit 0），看门狗式拉起保持续运行
